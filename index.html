@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Create an account</title>
+  <style>
+    body { max-width: 32rem; margin: 2rem auto; padding: 0 1rem; font-family: system-ui, sans-serif; line-height: 1.5; }
+    form { display: grid; gap: 1rem; }
+    label { display: block; font-weight: 600; }
+    input, select { width: 100%; padding: .5rem; font: inherit; }
+    button { justify-self: start; padding: .6rem 1rem; font: inherit; cursor: pointer; }
+    .error { color: #b42318; }
+    .success { color: #067647; }
+    pre { padding: .75rem; overflow: auto; white-space: pre-wrap; word-break: break-word; font-size: .8rem; }
+    [hidden] { display: none; }
+  </style>
+</head>
+<body>
+  <h1>Create an account</h1>
+
+  <form id="form">
+    <label>First name <input name="firstName" required autocomplete="given-name"></label>
+    <label>Last name <input name="lastName" required autocomplete="family-name"></label>
+    <label>Username <input name="username" required autocomplete="username"></label>
+    <label>Email <input name="email" type="email" required autocomplete="email"></label>
+    <label>Password <input name="password" type="password" required autocomplete="new-password"></label>
+    <label>Confirm password <input name="confirmPassword" type="password" required autocomplete="new-password"></label>
+    <input type="hidden" name="companyInteropID" value="thumbprint_sandbox">
+    <label>Group (optional)
+      <select name="groupInteropID">
+        <option value="">No group</option>
+        <option value="JAdmin">JAdmin</option>
+        <option value="JManger">JManger</option>
+        <option value="DAdmin">DAdmin</option>
+        <option value="DManager">DManager</option>
+      </select>
+    </label>
+    <button type="submit">Create account</button>
+  </form>
+
+  <p id="status"></p>
+  <h2 id="detail-heading" hidden>Raw Four51 response</h2>
+  <pre id="detail" hidden></pre>
+
+  <script>
+    const form = document.getElementById('form');
+    const status = document.getElementById('status');
+    const detailHeading = document.getElementById('detail-heading');
+    const detail = document.getElementById('detail');
+
+    function soapFault(raw) {
+      if (!raw) return '';
+      const doc = new DOMParser().parseFromString(raw, 'text/xml');
+      if (doc.querySelector('parsererror')) return 'Four51 returned a response that could not be parsed.';
+      if (!doc.getElementsByTagNameNS('*', 'Fault').length) return '';
+      const message = doc.getElementsByTagNameNS('*', 'faultstring')[0]?.textContent.trim();
+      return message || 'Four51 returned an unspecified SOAP error.';
+    }
+
+    form.addEventListener('input', () => {
+      form.confirmPassword.setCustomValidity(
+        form.password.value === form.confirmPassword.value ? '' : 'Passwords do not match.'
+      );
+    });
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const button = form.querySelector('button');
+      button.disabled = true;
+      detail.hidden = true;
+      detailHeading.hidden = true;
+      status.className = '';
+      status.textContent = 'Sending to Four51…';
+
+      try {
+        const response = await fetch('/api/create-user', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(Object.fromEntries(new FormData(form))),
+        });
+        const data = await response.json();
+        const raw = data.rawResponse || data.body || '';
+        const failures = [];
+        if (data.error) failures.push(data.error);
+
+        for (const [label, result] of [['Save', data.save], ['Assign to group', data.assign]]) {
+          const fault = soapFault(result?.body);
+          if (fault) failures.push(`${label}: ${fault}`);
+        }
+
+        status.className = failures.length || !data.ok ? 'error' : 'success';
+        if (failures.length) {
+          status.textContent = failures.join(' ');
+        } else if (!data.ok) {
+          const saveStatus = data.save?.status ?? data.status;
+          status.textContent = data.assign
+            ? `Four51 request failed (Save HTTP ${saveStatus}, Assign to group HTTP ${data.assign.status}).`
+            : `Four51 returned HTTP ${saveStatus ?? 'unknown'}.`;
+        } else if (data.assign) {
+          status.textContent = `User created and assigned to group (Save HTTP ${data.save.status}, Assign to group HTTP ${data.assign.status}).`;
+        } else {
+          status.textContent = `User created (Four51 HTTP ${data.save?.status ?? data.status}).`;
+        }
+        if (raw) {
+          detail.textContent = raw;
+          detail.hidden = false;
+          detailHeading.hidden = false;
+        }
+      } catch (error) {
+        status.className = 'error';
+        status.textContent = `Request failed: ${error.message}`;
+      } finally {
+        button.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
