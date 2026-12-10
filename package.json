@@ -1,11 +1,13 @@
 {
-  "name": "registration-page",
+  "name": "four51-registration",
   "version": "1.0.0",
   "private": true,
+  "type": "module",
+  "main": "index.js",
   "engines": {
-    "node": ">=20"
+    "node": "=20"
   },
-  "scripts": {
-    "start": "node server.js"
+  "dependencies": {
+    "@google-cloud/functions-framework": "=3.0.0"
   }
 }
