@@ -5,7 +5,7 @@
   "type": "module",
   "main": "index.js",
   "engines": {
-    "node": "=20"
+    "node": "24.23.0"
   },
   "dependencies": {
     "@google-cloud/functions-framework": "=3.0.0"
