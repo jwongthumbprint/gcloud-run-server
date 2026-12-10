@@ -166,7 +166,7 @@ const json = (res, status, data) => res.status(status).json(data);
 
 function setCorsHeaders(req, res) {
   // const allowedOrigin = process.env.ALLOWED_ORIGIN || '*';
-  res.set('Access-Control-Allow-Origin', allowedOrigin);
+  res.set('Access-Control-Allow-Origin', '*');
   res.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.set('Access-Control-Allow-Headers', 'Content-Type, Authorization');
   res.set('Access-Control-Max-Age', '3600');
