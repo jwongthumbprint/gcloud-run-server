@@ -60,7 +60,6 @@ const INDEX_HTML = `<!doctype html>
   <form id="form">
     <label>First name <input name="firstName" required autocomplete="given-name"></label>
     <label>Last name <input name="lastName" required autocomplete="family-name"></label>
-    <label>Username <input name="username" required autocomplete="username"></label>
     <label>Email <input name="email" type="email" required autocomplete="email"></label>
     <label>Password <input name="password" type="password" required autocomplete="new-password"></label>
     <label>Confirm password <input name="confirmPassword" type="password" required autocomplete="new-password"></label>
@@ -231,9 +230,10 @@ async function createUser(req, res) {
   }
 
   // if (['firstName', 'lastName', 'email', 'password', 'companyInteropID'].some((field) => !String(user[field] ?? '').trim())) {
-  if (['firstName', 'lastName', 'email', 'password',].some((field) => !String(user[field] ?? '').trim())) {
-    // return json(res, 400, { ok: false, error: 'First name, last name, email, password and company are required.' });
-    return json(res, 400, { ok: false, error: 'First name, last name, email, and password are required.' });
+  // Email is the username: accept `username` as an alias for callers that still send it.
+  const emailValue = String(user.email ?? user.username ?? '').trim();
+  if (['firstName', 'lastName', 'password'].some((field) => !String(user[field] ?? '').trim()) || !emailValue) {
+    return json(res, 400, { ok: false, error: 'First name, last name, email (as username), and password are required.' });
   }
 
   let config;
@@ -247,7 +247,7 @@ async function createUser(req, res) {
   const companyInteropID = 'Neighborly+'; // hardcoded for now
 
   const groupInteropID = String(user.groupInteropID ?? '').trim();
-  const email = xml(user.email.trim());
+  const email = xml(emailValue);
   const saveSoap = `<?xml version="1.0" encoding="utf-8"?>
 <soap:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
   <soap:Body>
